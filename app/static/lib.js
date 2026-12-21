@@ -1,9 +1,37 @@
-// Shared by both pages: data, small helpers, motion, and how a book is drawn.
+// Shared page behavior: theme, club data, motion, and book covers.
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const T = 250, EASE = 'ease', GLIDE = 'cubic-bezier(.2,.7,.2,1)';
 const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+// Run before the styles load so the saved theme is used on the first paint.
+const THEME_KEY = 'bookclub.theme';
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+
+function applyTheme() {
+  const saved = store.get(THEME_KEY);
+  const theme = saved === 'dark' || saved === 'light' ? saved : systemTheme.matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = theme;
+  const control = document.querySelector('[data-theme-toggle]');
+  if (control) control.checked = theme === 'dark';
+}
+
+applyTheme();
+systemTheme.addEventListener('change', applyTheme);
+window.addEventListener('storage', event => {
+  if (event.key === THEME_KEY || event.key === null) applyTheme();
+});
+document.addEventListener('DOMContentLoaded', () => {
+  const control = document.querySelector('[data-theme-toggle]');
+  if (!control) return;
+  applyTheme();
+  control.addEventListener('change', () => {
+    const theme = control.checked ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme;
+    store.set(THEME_KEY, theme);
+  });
+});
+
 const day = (s, o) => s ? new Date(s + 'T12:00:00').toLocaleDateString('en-US', o || { month:'short', day:'numeric' }) : '';
 const daysTo = s => Math.round((new Date(s + 'T12:00:00') - new Date(D.today + 'T12:00:00')) / 864e5);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;

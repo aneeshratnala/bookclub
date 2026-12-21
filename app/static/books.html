@@ -8,52 +8,50 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <title>Book Club · Books</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Crimson+Text:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="/static/lib.js"></script>
 <link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/bookshelf.css">
 </head>
-<body>
-<main class="narrow">
-  <div class="top" style="border:0"><h1>Books</h1><a href="/" class="muted" style="text-decoration:none">← Dashboard</a></div>
-  <div class="card">
-    <h2>Add a book</h2>
-    <div class="muted" style="margin-bottom:12px">Covers and page counts come from Open Library.</div>
-    <input type="search" id="q" placeholder="Title or author" aria-label="Search for a book" style="width:100%"><ul class="offers found" id="found"></ul>
+<body class="bookshelf-page">
+<main class="bookshelf">
+  <header class="top shelf-header">
+    <div><a href="/" class="shelf-back">‹ Reading room</a><h1>Bookshelf</h1></div>
+    <div class="shelf-header-actions">
+    <div class="shelf-view-toggle" id="shelf-view" role="group" aria-label="Bookshelf view">
+      <button type="button" data-view="gallery" aria-pressed="true">Gallery</button>
+      <button type="button" data-view="flipbook" aria-pressed="false">Flip book</button>
+    </div>
+    <label class="theme-toggle"><input type="checkbox" role="switch" data-theme-toggle><span>Dark mode</span></label>
+    </div>
+  </header>
+  <p class="card shelf-empty" id="shelf-empty" hidden>No books yet. Add one to start your shelf.</p>
+  <ul class="cover-gallery" id="cover-gallery" aria-label="Book covers" hidden></ul>
+  <section class="flipbook-view" id="flipbook-view" aria-label="Flip-book view" hidden>
+    <div class="book-spread" id="book-spread"></div>
+    <div class="spread-controls">
+      <button type="button" class="btn" id="previous-spread"><span aria-hidden="true">‹</span> Previous</button>
+      <span class="spread-count" id="spread-count" aria-live="polite"></span>
+      <button type="button" class="btn" id="next-spread">Next <span aria-hidden="true">›</span></button>
+    </div>
+  </section>
+  <div class="shelf-management">
+    <section class="card">
+      <h2>Add a book</h2>
+      <p class="muted">Search by title or author.</p>
+      <input type="search" id="q" placeholder="Title or author" aria-label="Search for a book"><ul class="offers found" id="found"></ul>
+    </section>
+    <details class="card manage">
+      <summary><span>Manage books</span></summary>
+      <ul id="all"></ul>
+    </details>
+    <details class="card manage">
+      <summary><span>Readers</span></summary>
+      <p class="muted">Up to three. The order is the order of picks.</p><div id="people"></div>
+    </details>
   </div>
-  <div class="card manage"><h2>All books</h2><ul id="all"></ul></div>
-  <div class="card"><h2>Readers</h2><div class="muted">Up to three. The order is the order of picks.</div><div id="people"></div></div>
 </main>
 <div class="toast" id="toast" role="status"></div>
-<script src="/static/lib.js"></script>
-<script>
-const LABEL = { current:'Reading', finished:'Read', shortlist:'Shortlist' };
-async function load() {
-  D = await fetchClub();
-  const all = [D.current, ...D.shortlist, ...D.finished].filter(Boolean);
-  $('all').innerHTML = all.map(b => `<li data-id="${b.id}">${book(b)}<div>${esc(b.title)} <span class="tag">${LABEL[b.status]}</span><span class="sub">${esc(b.author)}</span>
-      <div class="form" style="margin-top:8px"><label class="field">Chapters<input type="number" min="1" max="500" data-f="chapters" value="${b.chapters || ''}"></label>
-        <label class="field">Pages<input type="number" min="1" max="20000" data-f="pages" value="${b.pages || ''}"></label>
-        ${b.work_key ? '<button class="link quiet" data-covers>Change cover</button>' : ''}
-        ${b.status === 'finished' ? `<label class="field">Finished<input type="date" data-f="finished" value="${b.finished || ''}"></label>` : ''}</div><div class="covers" hidden></div></div>
-      ${b.status === 'current' ? '<span></span>' : '<button class="link quiet" data-drop>Remove</button>'}</li>`).join('') || '<li class="empty" style="display:block">No books yet.</li>';
-  $('people').innerHTML = D.members.map(m => `<form class="form" data-id="${m.id}" style="margin-top:12px;align-items:center"><span class="who" style="--c:var(--m${m.color})"></span><input class="grow" name="n" value="${esc(m.name)}" maxlength="30" aria-label="Name"><button class="btn">Rename</button></form>`).join('')
-    + (D.members.length < D.max_members ? `<form class="form" style="margin-top:12px"><input class="grow" name="n" placeholder="New reader" maxlength="30" aria-label="New reader"><button class="btn solid">Add</button></form>` : '');
-}
-const act = async (fn, ok) => { try { await fn(); if (ok) toast(ok); } catch (e) { toast(e.message); } await load(); };
-bookSearch($('q'), $('found'), i => `${D.shortlist.length < 3 ? `<button class="link" data-i="${i}" data-as="shortlist">Shortlist</button>` : ''}<button class="link quiet" data-i="${i}" data-as="finished">Already read</button>`,
-  async (b, as) => { await api('/api/books', 'POST', { ...b, status:as, picked_by: as === 'shortlist' ? D.turn || null : null }); await load(); });
-$('all').addEventListener('change', e => { const f = e.target.dataset.f; if (f && e.target.value) act(() => api('/api/books/' + e.target.closest('li').dataset.id, 'PATCH', { [f]: f === 'finished' ? e.target.value : +e.target.value }), 'Saved'); });
-$('all').addEventListener('click', async e => { const li = e.target.closest('li'), pick = e.target.closest('[data-cover]');
-  if (pick) return act(() => api('/api/books/' + li.dataset.id, 'PATCH', { cover_id:+pick.dataset.cover }), 'Cover changed');
-  if (!e.target.closest('[data-covers]')) return;
-  const box = li.querySelector('.covers'); if (!box.hidden) { smooth(li, () => box.hidden = true); return; }
-  try { const ids = await api(`/api/books/${li.dataset.id}/covers`); smooth(li, () => { box.hidden = false; box.innerHTML = ids.map(i => `<button data-cover="${i}" aria-label="Use this cover"><img src="/covers/${i}.jpg" alt="" onerror="this.parentNode.remove()"></button>`).join('') || '<span class="muted">No other covers.</span>'; }); }
-  catch (err) { toast(err.message); } });
-$('all').addEventListener('click', e => { const b = e.target.closest('[data-drop]'); if (!b) return;
-  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Remove'; } }, 4000); return; }
-  act(() => api('/api/books/' + b.closest('li').dataset.id, 'DELETE'), 'Removed'); });
-$('people').addEventListener('submit', e => { e.preventDefault(); const id = e.target.dataset.id, name = e.target.n.value; if (!name.trim()) return;
-  act(() => id ? api('/api/members/' + id, 'PATCH', { name }) : api('/api/members', 'POST', { name }), 'Saved'); });
-load().catch(e => toast(e.message));
-</script>
+<script src="/static/bookshelf.js"></script>
 </body>
 </html>

@@ -7,18 +7,20 @@
 <link rel="apple-touch-icon" href="/icons/icon-180.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <title>Book Club</title>
-<script>document.documentElement.dataset.cols = innerWidth >= 1400 ? 3 : innerWidth >= 900 ? 2 : 1;</script>
+<script>document.documentElement.dataset.cols = innerWidth >= 900 ? 2 : 1;</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Crimson+Text:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="/static/lib.js"></script>
 <link rel="stylesheet" href="/static/app.css">
 </head>
-<body>
-<main>
-  <div class="top">
-    <a class="brand" href="/">Book Club</a>
+<body class="reading-room">
+<main class="reading-room-main">
+  <header class="top room-masthead">
+    <a class="brand" href="/">Reading room</a>
     <div class="top-r"><span class="sample" id="badge"></span><div class="seg" id="meSeg" role="group" aria-label="Reading as" hidden></div>
-      <a class="btn" href="/books">Books</a><button class="btn" id="editBtn">Edit layout</button></div>
-  </div>
+      <a class="link" href="/books">Bookshelf</a><button class="link quiet" id="editBtn">Edit layout</button>
+      <label class="theme-toggle"><input type="checkbox" role="switch" data-theme-toggle><span>Dark mode</span></label></div>
+  </header>
 
   <section class="setup card" id="setup" hidden>
     <div class="eyebrow">New club</div><h2>Who is reading?</h2>
@@ -26,24 +28,31 @@
     <form id="setupForm"><div class="form" id="setupNames"></div><div class="actions"><button class="btn solid">Start the club</button></div></form>
   </section>
 
-  <section id="home" class="grid" hidden>
-   <div class="lane" data-col="0">
-    <div class="card a-now" id="now"></div>
+  <section id="home" hidden>
+   <div class="reading-board">
+    <div class="a-now" id="now"></div>
 
-    <div class="card a-where">
-      <div class="head"><div><div class="eyebrow">By chapter</div><h2>Where everyone is</h2></div><div class="muted" id="whereSum"></div></div>
+    <details class="a-where">
+      <summary><span>Our bookmarks</span><span class="muted" id="whereSum"></span></summary>
       <ul class="readers" id="readers"></ul>
-    </div>
+    </details>
 
-    <div class="card a-notes">
-      <div class="head"><div><div class="eyebrow">Sealed until that chapter is reached</div><h2>Margin notes</h2></div><button class="btn" id="noteAdd" aria-expanded="false">Add</button></div>
+   </div>
+   <div class="grid">
+   <div class="lane" data-col="0">
+    <section class="card a-notes" aria-labelledby="margin-title">
+      <div class="head"><h2 id="margin-title" tabindex="-1">Margin notes</h2><button class="btn" id="noteAdd" aria-expanded="false">Write a note</button></div>
       <div class="pop" id="notePop"><div><form class="in" id="noteForm">
         <div class="form" style="margin-bottom:10px"><div class="seg" id="kindSeg" role="group" aria-label="Kind of note"><button type="button" class="on" data-v="note">Note</button><button type="button" data-v="quote">Passage</button><button type="button" data-v="question">To discuss</button></div></div>
         <textarea id="noteText" maxlength="2000" aria-label="Note" placeholder="A thought, for whoever gets there next"></textarea>
         <div class="form" style="margin-top:10px"><label class="field">Chapter<input type="number" id="noteCh" min="0" max="500" required></label><button class="btn solid">Save</button></div>
       </form></div></div>
       <ul class="list scroll" id="notes"></ul>
-    </div>
+      <details class="room-disclosure" id="later-notes" hidden>
+        <summary>Notes from later chapters</summary>
+        <ul class="list" id="sealed-notes"></ul>
+      </details>
+    </section>
    </div>
 
    <div class="lane" data-col="1">
@@ -63,14 +72,11 @@
     </div>
 
     <div class="card a-quote">
-      <div class="head"><div><div class="eyebrow">Passages worth keeping</div><h2>Commonplace book</h2></div><div class="step"><button class="round" id="qPrev" aria-label="Previous passage">&#8249;</button><button class="round" id="qNext" aria-label="Next passage">&#8250;</button></div></div>
+      <div class="head"><h2>Commonplace book</h2><div class="step"><button class="round" id="qPrev" aria-label="Previous passage">&#8249;</button><button class="round" id="qNext" aria-label="Next passage">&#8250;</button></div></div>
       <div id="quote"></div>
     </div>
-   </div>
-
-   <div class="lane" data-col="2">
     <div class="card a-shelf shelf">
-      <div class="head"><div><div class="eyebrow">Reading &amp; read</div><h2>Books</h2></div><div class="muted" id="shelfSum"></div></div>
+      <div class="head"><h2>From the shelf</h2><a class="link" href="/books">View bookshelf</a></div>
       <h3>Reading</h3><ul id="shelfNow"></ul>
       <h3>Read</h3><ul id="shelfDone"></ul>
     </div>
@@ -80,6 +86,7 @@
       <div id="verdict"></div>
     </div>
    </div>
+   </div>
   </section>
 </main>
 <div class="scrim" id="scrim"></div>
@@ -88,7 +95,6 @@
   <div id="dBody"></div>
 </aside>
 <div class="toast" id="toast" role="status"></div>
-<script src="/static/lib.js"></script>
 <script src="/static/dashboard.js"></script>
 <script src="/static/layout.js"></script>
 </body>

@@ -3,60 +3,64 @@ const opened = new Map();                      // sealed notes opened on purpose
 let shelfOpen = null, panelId = null, panelFrom = null, quoteAt = 0, starDraft = 0, sig = '';
 const allRead = () => [D.current, ...D.finished].filter(Boolean);
 const through = b => { const v = D.members.map(m => b.progress[m.id] || 0); return v.length ? Math.min(...v) : 0; };   // chapter everyone has reached
-const chOf = (n, b) => b.chapters ? `${n} of ${b.chapters}` : `${n}`;
 
 // ---------- now reading ----------
 function renderNow() {
-  const b = D.current, el = $('now'), grip = el.querySelector('.grip');
+  const b = D.current, el = $('now');
   if (!b) {
-    el.innerHTML = `<div class="eyebrow">Now reading</div><div class="hero">Between books</div>
+    el.innerHTML = `<div class="eyebrow">Now reading</div><h1 class="hero">Between books</h1>
       <div class="byline">${D.shortlist.length ? 'Start one from the Up next shortlist.' : 'Offer a book in Up next to begin.'}</div>`;
-  } else {
-    const at = through(b), g = D.gathering, stop = g && g.chapter, done = b.chapters && at >= b.chapters;
-    const days = b.started ? 1 - daysTo(b.started) : null;
-    el.innerHTML = `<div class="now">${book(b)}<div class="now-t">
-        <div class="eyebrow">Now reading</div><div class="hero">${esc(b.title)}</div>
-        <div class="byline">${esc(b.author)}${b.year ? ' · ' + b.year : ''}</div>
-        <div class="at">${done ? 'Finished by everyone' : at ? `Chapter ${chOf(at, b)}` : 'Just starting'}</div>
-        <div class="muted small">${done ? 'ready to close and rate' : at ? 'reached by everyone' : b.chapters ? plural(b.chapters, 'chapter') : ''}</div>
-        ${b.chapters ? `<div class="track"><div class="fill" style="width:${at / b.chapters * 100}%;background:var(--accent)"></div>${stop ? `<i class="stop" style="left:${stop / b.chapters * 100}%"></i>` : ''}</div>` : ''}</div></div>
-      <div class="stats">
-        <div class="stat"><div class="eyebrow">Next stop</div><div class="v">${stop ? 'Chapter ' + stop : '—'}</div><div class="muted small">${stop && g.date ? 'by ' + day(g.date) : 'set in Next gathering'}</div></div>
-        <div class="stat"><div class="eyebrow">Picked by</div><div class="v">${esc(member(b.picked_by)?.name || '—')}</div><div class="muted small">${days ? 'day ' + days : ''}</div></div>
-        ${b.pages ? `<div class="stat"><div class="eyebrow">Length</div><div class="v">${b.pages}</div><div class="muted small">pages, typical edition</div></div>` : ''}
-      </div>
-      <div class="actions">${b.chapters ? '' : '<button class="link" data-act="chapters">Set chapter count</button>'}<button class="link quiet" data-act="finish">Finish book</button></div>`;
+    return;
   }
-  if (grip) el.appendChild(grip);
+  const picker = member(b.picked_by);
+  el.innerHTML = `<div class="now"><div class="book-stage">${book(b)}</div><div class="now-t">
+      <div class="eyebrow">Now reading</div><h1 class="hero">${esc(b.title)}</h1>
+      <div class="byline">${esc(b.author)}${b.year ? ' · ' + b.year : ''}</div>
+      ${picker ? `<p class="reading-by">Picked by ${esc(picker.name)}</p>` : ''}
+      <div class="actions reading-actions"><a class="btn solid" href="/reader/${b.id}">Open PDF reader</a>
+        <button class="link" data-act="margins">Margin notes</button>
+        ${b.chapters ? '' : '<button class="link" data-act="chapters">Set chapter count</button>'}
+        <button class="link quiet" data-act="finish">Finish book</button></div>
+    </div></div>`;
 }
 let armed = 0;
 $('now').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'margins') {
+    const title = $('margin-title');
+    title.focus({ preventScroll:true });
+    title.scrollIntoView({ behavior: RM() ? 'auto' : 'smooth', block:'start' });
+    return;
+  }
   if (b.dataset.act === 'chapters') return location.assign('/books');
   if (Date.now() - armed > 4000) { armed = Date.now(); b.textContent = 'Tap again to finish'; setTimeout(() => { if (b.isConnected) b.textContent = 'Finish book'; }, 4000); return; }
   armed = 0; act(() => api(`/api/books/${D.current.id}/finish`, 'POST')); });
 
 // ---------- where everyone is ----------
 function renderReaders() {
-  const b = D.current, stop = D.gathering && D.gathering.chapter;
-  $('whereSum').textContent = b && stop ? `next stop: ch. ${stop}` : '';
-  if (!b) { $('readers').innerHTML = '<li class="empty">Nothing to follow until a book starts.</li>'; return; }
-  if ($('readers').dataset.key !== b.id + ':' + me + ':' + D.members.map(m => m.id + m.name).join() + ':' + b.chapters + ':' + stop) {
-    $('readers').dataset.key = b.id + ':' + me + ':' + D.members.map(m => m.id + m.name).join() + ':' + b.chapters + ':' + stop;
-    $('readers').innerHTML = D.members.map(m => `<li data-id="${m.id}"><div class="row">${who(m.id)}<span class="step">
-        ${m.id === me ? '<button class="round" data-d="-1" aria-label="Back one chapter">−</button>' : ''}<span class="num"></span>
-        ${m.id === me ? '<button class="round" data-d="1" aria-label="Forward one chapter">+</button>' : ''}</span></div>
-      ${b.chapters ? `<div class="track"><div class="fill" style="background:var(--m${m.color})"></div>${stop ? `<i class="stop" style="left:${stop / b.chapters * 100}%"></i>` : ''}</div>` : ''}</li>`).join('');
-    void $('readers').offsetWidth;
+  const b = D.current, list = $('readers');
+  list.closest('details').hidden = !b;
+  if (!b) return;
+  const shared = through(b);
+  $('whereSum').textContent = b.chapters && shared >= b.chapters ? 'Everyone has finished' : shared ? `Together through chapter ${shared}` : 'Just getting started';
+  const key = JSON.stringify([b.id, me, D.members]);
+  if (list.dataset.key !== key) {
+    list.dataset.key = key;
+    list.innerHTML = D.members.map(m => `<li data-id="${m.id}"><div class="row">${who(m.id)}<span class="step">
+      ${m.id === me ? '<button class="round" data-d="-1" aria-label="Back one chapter">−</button>' : ''}
+      <span class="bookmark-chapter"></span>
+      ${m.id === me ? '<button class="round" data-d="1" aria-label="Forward one chapter">+</button>' : ''}
+    </span></div></li>`).join('');
   }
-  D.members.forEach(m => { const li = $('readers').querySelector(`[data-id="${m.id}"]`), n = b.progress[m.id] || 0;
-    li.querySelector('.num').textContent = !n ? 'Not started' : b.chapters && n >= b.chapters ? 'Finished' : 'Ch. ' + chOf(n, b);
-    const f = li.querySelector('.fill'); if (f) f.style.width = Math.min(100, n / b.chapters * 100) + '%';
-    li.querySelectorAll('[data-d]').forEach(x => x.disabled = x.dataset.d < 0 ? n <= 0 : !!b.chapters && n >= b.chapters); });
+  D.members.forEach(m => {
+    const li = list.querySelector(`[data-id="${m.id}"]`), n = b.progress[m.id] || 0;
+    li.querySelector('.bookmark-chapter').textContent = !n ? 'Yet to start' : b.chapters && n >= b.chapters ? 'Finished' : 'Chapter ' + n;
+    li.querySelectorAll('[data-d]').forEach(button => button.disabled = button.dataset.d < 0 ? n <= 0 : n >= (b.chapters || 500));
+  });
 }
 let progT, pending = false;
 $('readers').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return;   // quick taps add up, then save once
   const c = D.current, who = me, n = Math.max(0, Math.min(c.chapters || 500, (c.progress[me] || 0) + +b.dataset.d));
-  c.progress[me] = n; pending = true; renderReaders(); renderNow();
+  c.progress[me] = n; pending = true; renderReaders();
   clearTimeout(progT); progT = setTimeout(async () => { try { await api('/api/progress', 'POST', { member_id:who, chapter:n }); } catch (err) { toast(err.message); } pending = false; load(); }, 450); });
 
 // ---------- margin notes ----------
@@ -72,7 +76,12 @@ function noteRow(n, b, opts = {}) {
 function renderNotes() {
   const b = D.current;
   $('noteAdd').hidden = !b; if (!b) $('notePop').classList.remove('open');
-  $('notes').innerHTML = b ? b.notes.filter(n => n.kind !== 'question').map(n => noteRow(n, b)).join('') || '<li class="empty">No notes yet.</li>' : '<li class="empty">Notes open with the next book.</li>';
+  const notes = b?.notes.filter(n => n.kind !== 'question') || [];
+  const later = notes.filter(n => n.sealed);
+  $('notes').innerHTML = notes.filter(n => !n.sealed).map(n => noteRow(n, b)).join('')
+    || `<li class="empty">${b ? 'The margin is quiet here.' : 'Notes open with the next book.'}</li>`;
+  $('later-notes').hidden = !later.length;
+  $('sealed-notes').innerHTML = later.map(n => noteRow(n, b)).join('');
 }
 document.addEventListener('click', async e => {
   const li = e.target.closest('[data-note]'), b = e.target.closest('button'); if (!li || !b) return;
@@ -90,13 +99,6 @@ $('noteForm').onsubmit = e => { e.preventDefault(); if (!$('noteText').value.tri
   act(async () => { await api('/api/notes', 'POST', { member_id:me, book_id:D.current.id, kind, chapter:+$('noteCh').value, text:$('noteText').value }); $('noteText').value = ''; pop('noteAdd', 'notePop', false); }); };
 
 // ---------- next gathering ----------
-function pace(b, g) {
-  if (!b || !g || !g.chapter || !g.date) return '';
-  const left = g.chapter - (b.progress[me] || 0), d = daysTo(g.date);
-  if (left <= 0) return `${esc(member(me).name)} is there already.`;
-  if (d <= 0) return '';
-  return `${esc(member(me).name)}: ${plural(left, 'chapter')} in ${plural(d, 'day')}, about ${left <= d ? (Math.floor(d / left) === 1 ? 'one a day' : `one every ${Math.floor(d / left)} days`) : Math.ceil(left / d) + ' a day'}.`;
-}
 function renderMeet() {
   const g = D.gathering, b = D.current, d = g && g.date ? daysTo(g.date) : null, link = g && /^https?:\/\//i.test(g.place);
   $('meetIn').textContent = d == null ? 'Not set yet' : d < 0 ? 'Already happened' : d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : `In ${d} days`;
@@ -105,7 +107,7 @@ function renderMeet() {
   const time = g && g.time ? new Date('2000-01-01T' + g.time).toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' }) : '';
   $('meet').innerHTML = (d == null ? '<div class="empty">No date yet.</div>' : `<div class="when">${day(g.date, { weekday:'long', month:'long', day:'numeric' })}</div>
       <div class="muted">${[time, link ? `<a href="${esc(g.place)}" target="_blank" rel="noopener noreferrer" style="color:inherit">Join link</a>` : esc(g.place)].filter(Boolean).join(' · ')}</div>
-      ${g.chapter && b ? `<div style="margin-top:12px">Read through chapter ${g.chapter}. <span class="muted">${pace(b, g)}</span></div>` : ''}
+      ${g.chapter && b ? `<div style="margin-top:12px">Read through chapter ${g.chapter}. </div>` : ''}
       ${d >= 0 ? `<div class="answers">${D.members.map(m => { const r = g.replies[m.id]; return `<span>${who(m.id)} <span class="tag ${r === true ? 'good' : r === false ? 'warn' : ''}">${r === true ? 'Works' : r === false ? 'Can’t' : 'No answer'}</span></span>`; }).join('')}</div>
       <div class="actions">${g.replies[me] === true ? '' : '<button class="link" data-ok="1">Works for me</button>'}${g.replies[me] === false ? '' : '<button class="link quiet" data-ok="0">Can’t make it</button>'}<button class="link quiet" data-week>Push back a week</button></div>` : ''}`)
     + (b ? `<div class="eyebrow" style="margin-top:22px">To talk about</div><ul class="list" style="margin-top:8px">${qs.map(n => noteRow(n, b, { tick:true })).join('') || '<li class="empty">Nothing raised yet. Add one in Margin notes as “To discuss”.</li>'}</ul>` : '');
@@ -157,10 +159,9 @@ $('qPrev').onclick = () => turnQuote(-1); $('qNext').onclick = () => turnQuote(1
 const avg = b => { const s = b.ratings.by.map(r => r.stars); return b.ratings.revealed ? s.reduce((a, x) => a + x, 0) / s.length : null; };
 const gap = b => { const s = b.ratings.by.map(r => r.stars); return Math.max(...s) - Math.min(...s); };
 function shelfRow(b) {
-  const a = avg(b), open = shelfOpen === b.id, cur = b.status === 'current';
-  const [big, small] = cur ? [`Ch. ${through(b)}`, b.chapters ? `of ${b.chapters}` : 'so far'] : a != null ? [a.toFixed(1), 'out of 5'] : ['—', `${b.ratings.by.filter(r => r.rated).length} of ${b.ratings.by.length} rated`];
+  const open = shelfOpen === b.id;
   return `<li class="${open ? 'open' : ''}" data-id="${b.id}"><button class="row" aria-expanded="${open}">${book(b)}<span>${esc(b.title)}<span class="sub">${esc(b.author)}${b.finished ? ' · ' + day(b.finished, { month:'short', year:'numeric' }) : ''}</span></span>
-      <span class="fig num">${big}<small>${small}</small></span><span class="chev">›</span></button><div class="pop${open ? ' open' : ''}"><div><div class="mi">${details(b)}</div></div></div></li>`;
+      <span class="chev">›</span></button><div class="pop${open ? ' open' : ''}"><div><div class="mi">${details(b)}</div></div></div></li>`;
 }
 function details(b) {
   const r = [['Picked by', esc(member(b.picked_by)?.name || '—')], b.started && ['Started', day(b.started, { month:'short', day:'numeric', year:'numeric' })],
@@ -169,8 +170,7 @@ function details(b) {
   return `<dl>${r.filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
 }
 function renderShelf() {
-  const f = D.finished, pages = f.reduce((s, b) => s + (b.pages || 0), 0);
-  $('shelfSum').textContent = f.length ? `${plural(f.length, 'book')} · ${pages.toLocaleString()} pages` : '';
+  const f = D.finished;
   $('shelfNow').innerHTML = D.current ? shelfRow(D.current) : '<li class="empty">Between books.</li>';
   $('shelfDone').innerHTML = f.map(shelfRow).join('') || '<li class="empty">Finished books collect here.</li>';
 }

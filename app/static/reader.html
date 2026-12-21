@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF reader · Book Club</title>
+<script src="/static/lib.js"></script>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/web/pdf_viewer.css">
+<link rel="stylesheet" href="/static/reader.css">
+<link rel="icon" href="/icons/icon-32.png">
+</head>
+<body class="reader-body">
+<svg class="reader-icon-sprite" aria-hidden="true">
+  <symbol id="reader-icon-upload" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M4 15v5h16v-5"/></symbol>
+  <symbol id="reader-icon-previous" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="reader-icon-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="reader-icon-select" viewBox="0 0 24 24"><path d="M5 4h14M5 4v3m14-3v3m-7-3v16m-4 0h8"/></symbol>
+  <symbol id="reader-icon-pin" viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-1-2V7a2 2 0 0 1 2-2Zm3 5h8m-8 3h5"/></symbol>
+  <symbol id="reader-icon-pen" viewBox="0 0 24 24"><path d="m4 20 4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20Zm10-12 3 3"/></symbol>
+  <symbol id="reader-icon-marker" viewBox="0 0 24 24"><path d="m12 16 7-7a2 2 0 0 0-3-3l-7 7m3 3-2 2H6v-4l3-1m0 0 3 3M4 21h9"/></symbol>
+  <symbol id="reader-icon-line" viewBox="0 0 24 24"><path d="m5 19 14-14"/><circle cx="5" cy="19" r="1"/><circle cx="19" cy="5" r="1"/></symbol>
+  <symbol id="reader-icon-rectangle" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5"/></symbol>
+  <symbol id="reader-icon-ellipse" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="6"/></symbol>
+  <symbol id="reader-icon-text" viewBox="0 0 24 24"><path d="M5 19 11 5l6 14M7 15h8m3 4h3m-1.5-6v6"/></symbol>
+  <symbol id="reader-icon-erase" viewBox="0 0 24 24"><path d="m6 17-2-2a2 2 0 0 1 0-3l8-8a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-7 7H8Zm2-7 7 7m-2 2h8"/></symbol>
+  <symbol id="reader-icon-undo" viewBox="0 0 24 24"><path d="M8 6 3 11l5 5m-5-5h12a5 5 0 0 1 5 5v2"/></symbol>
+  <symbol id="reader-icon-redo" viewBox="0 0 24 24"><path d="m16 6 5 5-5 5m5-5H9a5 5 0 0 0-5 5v2"/></symbol>
+  <symbol id="reader-icon-highlight" viewBox="0 0 24 24"><path d="M4 17v4h16v-4M12 3v11m-4-4 4 4 4-4"/></symbol>
+</svg>
+<header class="reader-header">
+  <a class="brand" href="/">Book Club</a>
+  <h1 id="reader-title">PDF reader</h1>
+  <div id="meSeg" class="seg" role="group" aria-label="Reading as" hidden></div>
+  <label class="theme-toggle"><input type="checkbox" role="switch" data-theme-toggle><span>Dark mode</span></label>
+  <div class="document-controls">
+    <select id="documents" aria-label="PDF document" hidden></select>
+    <button class="btn solid" id="upload" disabled><svg class="reader-icon" aria-hidden="true"><use href="#reader-icon-upload"></use></svg><span>Upload PDF</span></button>
+    <input type="file" id="pdf-file" accept="application/pdf,.pdf" hidden>
+  </div>
+</header>
+<div class="reader-tools" id="reader-tools" hidden>
+  <div class="page-controls" role="group" aria-label="Page navigation">
+    <button class="btn" id="previous" aria-label="Previous page"><svg class="reader-icon" aria-hidden="true"><use href="#reader-icon-previous"></use></svg></button>
+    <label>Page <input id="page-number" type="number" min="1" value="1" aria-label="Page number"></label>
+    <span id="page-count"></span>
+    <button class="btn" id="next" aria-label="Next page"><svg class="reader-icon" aria-hidden="true"><use href="#reader-icon-next"></use></svg></button>
+    <select id="zoom" aria-label="Zoom">
+      <option value="fit">Fit width</option>
+      <option value="0.75">75%</option><option value="1">100%</option>
+      <option value="1.25">125%</option><option value="1.5">150%</option>
+      <option value="2">200%</option>
+    </select>
+  </div>
+  <div class="markup-tools" id="markup-tools" role="group" aria-label="Annotation tools">
+    <button type="button" data-tool="select" aria-pressed="true"><svg class="reader-icon" aria-hidden="true"><use href="#reader-icon-select"></use></svg><span>Select text</span></button>
+    <button type="button" data-tool="pin" aria-pressed="false"><svg class="reader-icon" aria-hidden="true"><use href="#reader-icon-pin"></use></svg><span>Comment</span></button>
+    <button type="button" data-tool="pen" aria-pressed="false"><svg class="reader-icon" aria-hidden="true"><use href="#reader-icon-pen"></use></svg><span>Pen</span></button>
+    <button type="button" data-tool="marker" aria-pressed="false"><svg class="reader-icon" aria-hidden="true"><use href="#reader-icon-marker"></use></svg><span>Highlighter</span></button>
+    <button type="button" data-tool="line" aria-pressed="false"><svg class="reader-icon" aria-hidden="true"><use href="#reader-icon-line"></use></svg><span>Line</span></button>
+    <button type="button" data-tool="rectangle" aria-pressed="false"><svg class="reader-icon" aria-hidden="true"><use href="#reader-icon-rectangle"></use></svg><span>Rectangle</span></button>
+    <button type="button" data-tool="ellipse" aria-pressed="false"><svg class="reader-icon" aria-hidden="true"><use href="#reader-icon-ellipse"></use></svg><span>Ellipse</span></button>
+    <button type="button" data-tool="text" aria-pressed="false"><svg class="reader-icon" aria-hidden="true"><use href="#reader-icon-text"></use></svg><span>Text</span></button>
+    <button type="button" data-tool="erase" aria-pressed="false"><svg class="reader-icon" aria-hidden="true"><use href="#reader-icon-erase"></use></svg><span>Eraser</span></button>
+  </div>
+  <div class="mark-options">
+    <details class="color-picker" id="color-picker">
+      <summary class="btn" aria-label="Annotation color"><span id="color-chip" class="color-chip" aria-hidden="true"></span>Color <span id="selected-hex"></span></summary>
+      <div class="color-panel">
+        <div class="color-heading">Palette</div>
+        <div class="color-grid" id="color-presets" role="group" aria-label="Preset colors"></div>
+        <div id="recent-colors" hidden>
+          <div class="color-heading">Recent</div>
+          <div class="color-grid" id="color-recents" role="group" aria-label="Recent colors"></div>
+        </div>
+        <form id="custom-color" class="custom-color">
+          <label class="field">Custom color<input type="color" id="mark-color" value="#d99b22"></label>
+          <label class="field">Hex<input id="color-hex" type="text" maxlength="7" size="8" placeholder="#D99B22" spellcheck="false"></label>
+          <button type="submit" class="btn">Apply</button>
+        </form>
+      </div>
+    </details>
+    <label>Size <select id="mark-width"><option value="2">Fine</option><option value="4" selected>Medium</option><option value="8">Bold</option></select></label>
+    <button class="btn" id="undo" disabled><svg class="reader-icon" aria-hidden="true"><use href="#reader-icon-undo"></use></svg><span>Undo</span></button>
+    <button class="btn" id="redo" disabled><svg class="reader-icon" aria-hidden="true"><use href="#reader-icon-redo"></use></svg><span>Redo</span></button>
+  </div>
+  <div id="selection-tools" class="selection-tools" hidden>
+    <button class="btn solid" id="add-highlight"><svg class="reader-icon" aria-hidden="true"><use href="#reader-icon-highlight"></use></svg><span>Highlight selection</span></button>
+    <button class="btn" id="comment-selection"><svg class="reader-icon" aria-hidden="true"><use href="#reader-icon-pin"></use></svg><span>Comment on selection</span></button>
+  </div>
+</div>
+<main class="reader-workspace">
+  <section class="page-area" id="page-area" aria-label="PDF page">
+    <p id="reader-status" role="status">Loading the reading room…</p>
+    <div id="pdf-sheet" data-tool="select" hidden inert>
+      <canvas id="pdf-canvas"></canvas>
+      <div id="pdf-text" class="textLayer"></div>
+      <svg id="pdf-marks" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <g id="saved-marks"></g><g id="draft-mark"></g>
+      </svg>
+    </div>
+  </section>
+  <aside class="reader-notes" id="reader-notes" aria-labelledby="notes-title" hidden>
+    <h2 id="notes-title">Page notes</h2>
+    <div id="page-notes"></div>
+    <form id="reply-form" hidden>
+      <label for="reply-text">Add a reply</label>
+      <textarea id="reply-text" maxlength="2000" required></textarea>
+      <button class="btn solid">Reply</button>
+    </form>
+  </aside>
+</main>
+<dialog id="note-dialog">
+  <form id="note-form">
+    <h2 id="dialog-title">Add a comment</h2>
+    <blockquote id="dialog-quote" hidden></blockquote>
+    <label for="note-entry" id="note-label">Comment</label>
+    <textarea id="note-entry" maxlength="2000" required></textarea>
+    <div class="actions">
+      <button type="button" class="btn" id="cancel-note">Cancel</button>
+      <button class="btn solid">Save</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+<script src="/static/reader.js" type="module"></script>
+</body>
+</html>

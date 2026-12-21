@@ -1,15 +1,14 @@
-// Movable widgets: 1, 2 or 3 columns by width. Each column count keeps its own arrangement, saved on this device.
+// Movable widgets: one or two columns by width. Each column count keeps its own arrangement, saved on this device.
 const LAYOUT_KEY = 'bookclub.layout.v1';
-const ALL_CARDS = ['a-now','a-where','a-meet','a-notes','a-shelf','a-up','a-verdict','a-quote'];
+const ALL_CARDS = ['a-meet','a-notes','a-shelf','a-up','a-verdict','a-quote'];
 const DEFAULTS = {
-  1: [['a-now','a-where','a-meet','a-notes','a-shelf','a-up','a-verdict','a-quote']],
-  2: [['a-now','a-where','a-shelf','a-verdict'], ['a-meet','a-notes','a-up','a-quote']],
-  3: [['a-now','a-where','a-quote'], ['a-meet','a-notes'], ['a-shelf','a-up','a-verdict']],
+  1: [['a-notes','a-meet','a-quote','a-shelf','a-up','a-verdict']],
+  2: [['a-notes','a-shelf','a-verdict'], ['a-meet','a-quote','a-up']],
 };
 const PANEL_W = 440;
 const cols = [...document.querySelectorAll('.grid > .lane')];
 const card = id => document.querySelector('.card.' + id);
-const nCols = () => { const w = innerWidth - (document.body.classList.contains('side-open') && innerWidth >= 900 ? PANEL_W : 0); return w >= 1400 ? 3 : w >= 900 ? 2 : 1; };
+const nCols = () => { const w = innerWidth - (document.body.classList.contains('side-open') && innerWidth >= 900 ? PANEL_W : 0); return w >= 900 ? 2 : 1; };
 let saved = (() => { try { return JSON.parse(localStorage.getItem(LAYOUT_KEY)) || {}; } catch { return {}; } })();
 function layoutFor(n) {
   const l = (saved[n] || DEFAULTS[n]).map(c => c.filter(id => ALL_CARDS.includes(id)));
