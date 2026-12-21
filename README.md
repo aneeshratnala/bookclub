@@ -13,7 +13,21 @@ A small dashboard for a book club of two or three friends.
 
 Widgets can be rearranged with *Edit layout*. Each device remembers its own arrangement.
 
+## PDF reader
+
+Open **PDF reader** from the current book or the bookshelf, then upload a PDF of up to 40 MB.
+Select PDF text to highlight it or attach a comment. On scanned pages, use the freehand
+highlighter and comment pins. The toolbar also has pen, line, rectangle, ellipse, text,
+eraser, undo, and redo. Open a mark in **Page notes** to read or reply to its thread.
+
+Uploaded PDFs and page annotations are stored in the local club database. The PDF renderer
+loads from jsDelivr, so the browser needs access to that CDN. The sample club uses a separate database.
+
+Use **Dark mode** in the header to choose a theme across the reading room, bookshelf, and PDF reader. The selection is saved in your browser.
+
 ## Run it
+
+Use Python 3.10 or newer.
 
 ```sh
 python3 -m venv .venv
