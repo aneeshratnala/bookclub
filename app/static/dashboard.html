@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">
+<link rel="apple-touch-icon" href="/icons/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>Book Club</title>
+<script>document.documentElement.dataset.cols = innerWidth >= 1400 ? 3 : innerWidth >= 900 ? 2 : 1;</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+  <div class="top">
+    <a class="brand" href="/">Book Club</a>
+    <div class="top-r"><span class="sample" id="badge"></span><div class="seg" id="meSeg" role="group" aria-label="Reading as" hidden></div>
+      <a class="btn" href="/books">Books</a><button class="btn" id="editBtn">Edit layout</button></div>
+  </div>
+
+  <section class="setup card" id="setup" hidden>
+    <div class="eyebrow">New club</div><h2>Who is reading?</h2>
+    <p class="muted">Two or three names. They can be changed later on the Books page.</p>
+    <form id="setupForm"><div class="form" id="setupNames"></div><div class="actions"><button class="btn solid">Start the club</button></div></form>
+  </section>
+
+  <section id="home" class="grid" hidden>
+   <div class="lane" data-col="0">
+    <div class="card a-now" id="now"></div>
+
+    <div class="card a-where">
+      <div class="head"><div><div class="eyebrow">By chapter</div><h2>Where everyone is</h2></div><div class="muted" id="whereSum"></div></div>
+      <ul class="readers" id="readers"></ul>
+    </div>
+
+    <div class="card a-notes">
+      <div class="head"><div><div class="eyebrow">Sealed until that chapter is reached</div><h2>Margin notes</h2></div><button class="btn" id="noteAdd" aria-expanded="false">Add</button></div>
+      <div class="pop" id="notePop"><div><form class="in" id="noteForm">
+        <div class="form" style="margin-bottom:10px"><div class="seg" id="kindSeg" role="group" aria-label="Kind of note"><button type="button" class="on" data-v="note">Note</button><button type="button" data-v="quote">Passage</button><button type="button" data-v="question">To discuss</button></div></div>
+        <textarea id="noteText" maxlength="2000" aria-label="Note" placeholder="A thought, for whoever gets there next"></textarea>
+        <div class="form" style="margin-top:10px"><label class="field">Chapter<input type="number" id="noteCh" min="0" max="500" required></label><button class="btn solid">Save</button></div>
+      </form></div></div>
+      <ul class="list scroll" id="notes"></ul>
+    </div>
+   </div>
+
+   <div class="lane" data-col="1">
+    <div class="card a-meet">
+      <div class="head"><div><div class="eyebrow" id="meetIn">Not set yet</div><h2>Next gathering</h2></div><button class="btn" id="meetEdit" aria-expanded="false">Change</button></div>
+      <div class="pop" id="meetPop"><div><form class="in" id="meetForm"><div class="form">
+        <label class="field grow">Date<input type="date" id="mDate"></label><label class="field">Time<input type="time" id="mTime"></label>
+        <label class="field grow">Place or link<input id="mPlace" maxlength="200"></label><label class="field">Read through<input type="number" id="mCh" min="1" max="500" placeholder="Ch."></label>
+        <button class="btn solid">Save</button></div></form></div></div>
+      <div id="meet"></div>
+    </div>
+
+    <div class="card a-up">
+      <div class="head"><div><div class="eyebrow" id="upTurn">Shortlist</div><h2>Up next</h2></div><button class="btn" id="upAdd" aria-expanded="false">Offer a book</button></div>
+      <div class="pop" id="upPop"><div><div class="in"><input type="search" id="upQ" placeholder="Title or author" aria-label="Search for a book" style="width:100%"><ul class="offers found" id="upFound"></ul></div></div></div>
+      <ul class="offers" id="offers"></ul>
+    </div>
+
+    <div class="card a-quote">
+      <div class="head"><div><div class="eyebrow">Passages worth keeping</div><h2>Commonplace book</h2></div><div class="step"><button class="round" id="qPrev" aria-label="Previous passage">&#8249;</button><button class="round" id="qNext" aria-label="Next passage">&#8250;</button></div></div>
+      <div id="quote"></div>
+    </div>
+   </div>
+
+   <div class="lane" data-col="2">
+    <div class="card a-shelf shelf">
+      <div class="head"><div><div class="eyebrow">Reading &amp; read</div><h2>Books</h2></div><div class="muted" id="shelfSum"></div></div>
+      <h3>Reading</h3><ul id="shelfNow"></ul>
+      <h3>Read</h3><ul id="shelfDone"></ul>
+    </div>
+
+    <div class="card a-verdict">
+      <div class="head"><div><div class="eyebrow">Hidden until everyone has rated</div><h2>The verdict</h2></div></div>
+      <div id="verdict"></div>
+    </div>
+   </div>
+  </section>
+</main>
+<div class="scrim" id="scrim"></div>
+<aside class="panel" id="detail" role="dialog" aria-labelledby="dName">
+  <div class="head" style="align-items:center;flex-wrap:nowrap"><h2 id="dName"></h2><button class="close" id="dClose" aria-label="Close">&times;</button></div>
+  <div id="dBody"></div>
+</aside>
+<div class="toast" id="toast" role="status"></div>
+<script src="/static/lib.js"></script>
+<script src="/static/dashboard.js"></script>
+<script src="/static/layout.js"></script>
+</body>
+</html>

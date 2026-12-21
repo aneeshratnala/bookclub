@@ -1,0 +1,15 @@
+# Everything the club writes stays on the machine that runs it
+data/
+logs/
+*.db
+*.db-*
+*.sqlite*
+.env
+.env.*
+*.pem
+*.key
+
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
