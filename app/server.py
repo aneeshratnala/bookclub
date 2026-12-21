@@ -15,9 +15,10 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from . import covers, db
+from . import covers, db, reader
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(reader.router)
 STATIC = Path(__file__).parent / "static"
 SAMPLE = os.environ.get("BOOKCLUB_SAMPLE") == "1"
 MAX_MEMBERS = 3
