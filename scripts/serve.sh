@@ -6,6 +6,6 @@ PORT=8770
 if [[ "$1" == sample ]]; then
   export BOOKCLUB_SAMPLE=1 BOOKCLUB_DATA="$PWD/data/sample"
   PORT=8771
-  .venv/bin/python -m app.sample
+  .venv/bin/python -m app.sample || exit $?
 fi
 exec .venv/bin/python -m uvicorn app.server:app --host 127.0.0.1 --port $PORT
