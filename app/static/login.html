@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">
+<link rel="apple-touch-icon" href="/icons/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>Sign in · Book Club</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Crimson+Text:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="/static/lib.js"></script>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/login.css">
+</head>
+<body class="reading-room">
+<main class="signin">
+  <section class="card">
+    <a class="brand" href="/login">Reading room</a>
+    <p class="muted" id="lede">A private book club. Readers sign in with the Google account the club knows them by.</p>
+    <div id="google"></div>
+    <div id="try" hidden>
+      <div class="eyebrow">Sample club · look around as</div>
+      <div class="try-list" id="tryList"></div>
+    </div>
+    <p class="muted" id="note" role="status"></p>
+  </section>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/static/login.js"></script>
+</body>
+</html>

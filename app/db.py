@@ -69,4 +69,10 @@ def connect() -> sqlite3.Connection:
     c.row_factory = sqlite3.Row
     c.execute("PRAGMA foreign_keys=ON")
     c.executescript(SCHEMA)
+    cols = {r[1] for r in c.execute("PRAGMA table_info(members)")}
+    if "email" not in cols:            # accounts: a reader's Google address, and Google's id for them once they sign in
+        c.execute("ALTER TABLE members ADD COLUMN email TEXT")
+        c.execute("ALTER TABLE members ADD COLUMN google_sub TEXT")
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS members_email ON members(lower(email))")
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS members_sub ON members(google_sub)")
     return c

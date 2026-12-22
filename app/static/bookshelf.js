@@ -83,8 +83,10 @@ async function load() {
         <a class="link" href="/reader/${b.id}">PDF reader</a>
         ${b.status === 'finished' ? `<label class="field">Finished<input type="date" data-f="finished" value="${b.finished || ''}"></label>` : ''}</div><div class="covers" hidden></div></div>
       ${b.status === 'current' ? '<span></span>' : '<button class="link quiet" data-drop>Remove</button>'}</li>`).join('') || '<li class="empty" style="display:block">No books yet.</li>';
-  $('people').innerHTML = D.members.map(m => `<form class="form" data-id="${m.id}" style="margin-top:12px;align-items:center"><span class="who" style="--c:var(--m${m.color})"></span><input class="grow" name="n" value="${esc(m.name)}" maxlength="30" aria-label="Name"><button class="btn">Rename</button></form>`).join('')
-    + (D.members.length < D.max_members ? `<form class="form" style="margin-top:12px"><input class="grow" name="n" placeholder="New reader" maxlength="30" aria-label="New reader"><button class="btn solid">Add</button></form>` : '');
+  account();
+  $('people').innerHTML = D.members.map(m => m.id === me
+    ? `<form class="form" data-id="${m.id}" style="margin-top:12px;align-items:center"><span class="who" style="--c:var(--m${m.color})"></span><input class="grow" name="n" value="${esc(m.name)}" maxlength="30" aria-label="Name"><button class="btn">Rename</button></form>`
+    : `<p style="margin-top:12px">${who(m.id)}</p>`).join('');
 }
 const act = async (fn, ok) => { try { await fn(); if (ok) toast(ok); } catch (e) { toast(e.message); } await load(); };
 bookSearch($('q'), $('found'), i => `${D.shortlist.length < 3 ? `<button class="link" data-i="${i}" data-as="shortlist">Shortlist</button>` : ''}<button class="link quiet" data-i="${i}" data-as="finished">Already read</button>`,
@@ -100,5 +102,5 @@ $('all').addEventListener('click', e => { const b = e.target.closest('[data-drop
   if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Remove'; } }, 4000); return; }
   act(() => api('/api/books/' + b.closest('li').dataset.id, 'DELETE'), 'Removed'); });
 $('people').addEventListener('submit', e => { e.preventDefault(); const id = e.target.dataset.id, name = e.target.n.value; if (!name.trim()) return;
-  act(() => id ? api('/api/members/' + id, 'PATCH', { name }) : api('/api/members', 'POST', { name }), 'Saved'); });
+  act(() => api('/api/members/' + id, 'PATCH', { name }), 'Saved'); });
 load().catch(e => toast(e.message));

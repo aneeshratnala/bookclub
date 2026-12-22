@@ -92,7 +92,7 @@ function notify(error) { toast(error.message); }
 
 async function upload(file) {
   if (!file) return;
-  if (!me) return toast('Set up your club before uploading a PDF.');
+  if (!me) return toast('Sign in before uploading a PDF.');
   if (file.size > 40 * 1024 * 1024) return toast('PDFs can be up to 40 MB.');
   const button = $('upload');
   button.disabled = true;
@@ -418,9 +418,9 @@ function updateUndo() {
 }
 
 async function saveMark(data, replay = false) {
-  if (!me || !pdf) return toast('Choose a reader first.');
+  if (!me || !pdf) return toast('Sign in first.');
   const id = documentId, currentPage = page, author = me;
-  const result = await api(pageRoute(id) + '/marks', 'POST', { ...data, page:currentPage, member_id:author });
+  const result = await api(pageRoute(id) + '/marks', 'POST', { ...data, page:currentPage });
   if (!replay) redo = redo.filter(item => item.documentId !== id || item.page !== currentPage || item.member !== author);
   undo.push({ id:result.id, documentId:id, page:currentPage, member:author, data });
   updateUndo();
@@ -431,7 +431,7 @@ async function saveMark(data, replay = false) {
 }
 
 async function removeMark(id) {
-  await api('/api/reader/marks/' + id + '?me=' + me, 'DELETE');
+  await api('/api/reader/marks/' + id, 'DELETE');
   undo = undo.filter(item => item.id !== id);
   updateUndo();
   await refreshMarks(true);
@@ -534,7 +534,7 @@ overlay.addEventListener('pointerdown', event => {
     }
     return;
   }
-  if (!me) return toast('Choose a reader first.');
+  if (!me) return toast('Sign in first.');
   if (tool === 'erase') {
     if (id) removeMark(id).catch(notify);
     return;
@@ -566,7 +566,7 @@ $('reply-form').addEventListener('submit', async event => {
   if (!id || !text || !me) return;
   button.disabled = true;
   try {
-    await api('/api/reader/marks/' + id + '/replies', 'POST', { text, member_id:me });
+    await api('/api/reader/marks/' + id + '/replies', 'POST', { text });
     $('reply-text').value = '';
     await refreshMarks(true);
   } catch (error) { notify(error); }
@@ -620,10 +620,7 @@ setInterval(() => {
 
 try {
   D = await fetchClub();
-  readerSwitch(() => {
-    updateUndo();
-    renderNotes();
-  });
+  account();
   $('upload').disabled = !me;
   await listDocuments();
 } catch (error) {

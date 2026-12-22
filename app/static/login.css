@@ -1,0 +1,5 @@
+.signin { min-height:100vh; display:grid; place-items:center; padding:24px; }
+.signin .card { width:min(420px, 100%); display:grid; gap:18px; justify-items:start; }
+.signin #google:empty { display:none; }
+.signin #note:empty { display:none; }
+.try-list { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }

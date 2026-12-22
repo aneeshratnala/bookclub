@@ -39,18 +39,14 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 let D = null, me = 0;
 async function api(path, method, body) {
   const r = await fetch(path, method ? { method, headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body || {}) } : undefined);
+  if (r.status === 401) { location.href = '/login?next=' + encodeURIComponent(location.pathname); throw new Error('Signed out.'); }
   if (!r.ok) { let m = 'Something went wrong.'; try { const d = (await r.json()).detail; m = typeof d === 'string' ? d : 'That value is out of range.'; } catch {} throw new Error(m); }
   return r.json();
 }
 let toastT;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
-async function fetchClub() {
-  me = +(store.get('bookclub.me.' + location.port) || 0);
-  let d = await api('/api/club?me=' + me);
-  if (!d.members.some(m => m.id === me)) { me = d.members[0]?.id || 0; if (me) { setMe(me); d = await api('/api/club?me=' + me); } }
-  return d;
-}
-function setMe(id) { me = id; store.set('bookclub.me.' + location.port, id); }
+// The server says who is signed in; the page never chooses.
+async function fetchClub() { const d = await api('/api/club'); me = d.me; return d; }
 const member = id => D.members.find(m => m.id === +id);
 const who = id => { const m = member(id); return m ? `<span class="who" style="--c:var(--m${m.color})">${esc(m.name)}</span>` : '<span class="who" style="--c:var(--line-strong)">Former reader</span>'; };
 
@@ -82,11 +78,14 @@ function segPill(seg, pick) {
     seg.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); place(true); pick && pick(b.dataset.v); });
   place(false);
 }
-function readerSwitch(onChange) {
-  const el = $('meSeg');
-  el.innerHTML = D.members.map(m => `<button data-v="${m.id}" class="${m.id === me ? 'on' : ''}" aria-pressed="${m.id === me}">${esc(m.name)}</button>`).join('');
-  el.hidden = !D.members.length;
-  if (D.members.length) segPill(el, v => { setMe(+v); onChange(); });
+// Who is signed in, and a way out.
+function account() {
+  const el = $('account'); if (!el || el.dataset.done) return;
+  const m = member(me); if (!m) return;
+  el.dataset.done = 1;
+  el.innerHTML = `<span class="who" style="--c:var(--m${m.color})">${esc(m.name)}</span><button class="link quiet" type="button">Sign out</button>`;
+  el.querySelector('button').onclick = async () => { await fetch('/auth/logout', { method:'POST' }); location.href = '/login'; };
+  el.hidden = false;
 }
 // Book search with results that can be added. `row(result)` returns the buttons for one result.
 function bookSearch(input, out, buttons, act) {

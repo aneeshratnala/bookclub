@@ -1,7 +1,7 @@
 """Local web server: pages, the club's data, and spoiler rules.
 
-There is no sign-in yet: each device says who is reading. That is fine on one machine or a private network,
-and is the first thing to change before this is ever reachable from the internet.
+Every request comes from a reader signed in with Google (see auth.py). Who did something is always taken from the
+session, never from what the browser sends.
 """
 from __future__ import annotations
 
@@ -15,10 +15,11 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from . import covers, db, reader
+from . import auth, covers, db, reader
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(reader.router)
+app.include_router(auth.router)
 STATIC = Path(__file__).parent / "static"
 SAMPLE = os.environ.get("BOOKCLUB_SAMPLE") == "1"
 MAX_MEMBERS = 3
@@ -32,6 +33,9 @@ async def same_site_writes(req: Request, call_next):
     if req.method not in ("GET", "HEAD") and req.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
         return JSONResponse({"detail": "Blocked: request came from another site."}, 403)
     return await call_next(req)
+
+
+app.middleware("http")(auth.gate)     # added last, so it runs first
 
 
 # ---------- pages ----------
@@ -130,7 +134,8 @@ def ratings_for(c, book, me, members):
 
 # ---------- everything the dashboard shows ----------
 @app.get("/api/club")
-def club(me: int = 0):
+def club(req: Request):
+    me = auth.me(req)
     with db.connect() as c:
         members = rows(c, "SELECT id, name, color FROM members ORDER BY turn, id")
         books = rows(c, "SELECT * FROM books ORDER BY COALESCE(finished, '9999') DESC, id DESC")
@@ -146,7 +151,7 @@ def club(me: int = 0):
         g = one(c, "SELECT date, time, place, chapter FROM gathering WHERE id=1")
         if g:
             g["replies"] = {r["member_id"]: bool(r["ok"]) for r in rows(c, "SELECT * FROM replies")}
-        return {"sample": SAMPLE, "today": Date.today().isoformat(), "max_members": MAX_MEMBERS, "members": members,
+        return {"sample": SAMPLE, "me": me, "today": Date.today().isoformat(), "max_members": MAX_MEMBERS, "members": members,
                 "turn": turn(c, members), "current": next((b for b in books if b["status"] == "current"), None),
                 "finished": [b for b in books if b["status"] == "finished"],
                 "shortlist": sorted((b for b in books if b["status"] == "shortlist"), key=lambda b: (-len(b["votes"]), b["id"])),
@@ -165,23 +170,10 @@ def clean(s: str) -> str:
     return s
 
 
-@app.post("/api/members")
-def add_member(req: MemberReq):
-    name = clean(req.name)
-    with db.connect() as c:
-        c.execute("BEGIN IMMEDIATE")
-        ms = rows(c, "SELECT * FROM members")
-        if len(ms) >= MAX_MEMBERS:
-            raise HTTPException(400, f"The club is full ({MAX_MEMBERS} readers).")
-        if any(m["name"].lower() == name.lower() for m in ms):
-            raise HTTPException(400, "That name is taken.")
-        color = next(i for i in range(1, MAX_MEMBERS + 1) if i not in [m["color"] for m in ms])
-        cur = c.execute("INSERT INTO members(name, color, turn) VALUES(?,?,?)", (name, color, max([m["turn"] for m in ms], default=0) + 1))
-        return {"id": cur.lastrowid}
-
-
 @app.patch("/api/members/{id_}")
-def rename_member(id_: int, req: MemberReq):
+def rename_member(id_: int, req: MemberReq, request: Request):
+    if id_ != auth.me(request):
+        raise HTTPException(403, "Each reader changes only their own name.")
     with db.connect() as c:
         need(c, "members", id_)
         c.execute("UPDATE members SET name=? WHERE id=?", (clean(req.name), id_))
@@ -305,24 +297,22 @@ def finish_book(id_: int):
 
 # ---------- reading ----------
 class ProgressReq(BaseModel):
-    member_id: int
     chapter: int = Field(ge=0, le=500)
 
 
 @app.post("/api/progress")
-def set_progress(req: ProgressReq):
+def set_progress(req: ProgressReq, request: Request):
     with db.connect() as c:
-        need(c, "members", req.member_id)
+        me = auth.me(request)
         b = one(c, "SELECT * FROM books WHERE status='current'")
         if not b:
             raise HTTPException(400, "No book is being read.")
         ch = min(req.chapter, b["chapters"] or 500)
-        c.execute("INSERT OR REPLACE INTO progress(book_id, member_id, chapter) VALUES(?,?,?)", (b["id"], req.member_id, ch))
+        c.execute("INSERT OR REPLACE INTO progress(book_id, member_id, chapter) VALUES(?,?,?)", (b["id"], me, ch))
     return {"chapter": ch}
 
 
 class NoteReq(BaseModel):
-    member_id: int
     book_id: int
     kind: str = Field(pattern="^(note|quote|question)$")
     chapter: int = Field(ge=0, le=500)
@@ -330,17 +320,17 @@ class NoteReq(BaseModel):
 
 
 @app.post("/api/notes")
-def add_note(req: NoteReq):
+def add_note(req: NoteReq, request: Request):
     if not req.text.strip():
         raise HTTPException(400, "Nothing written yet.")
     with db.connect() as c:
-        need(c, "members", req.member_id)
+        me = auth.me(request)
         b = need(c, "books", req.book_id)
         if b["status"] == "shortlist":
             raise HTTPException(400, "Notes start once the book does.")
         ch = min(req.chapter, b["chapters"] or 500)
         cur = c.execute("INSERT INTO notes(book_id, member_id, kind, chapter, text) VALUES(?,?,?,?,?)",
-                        (req.book_id, req.member_id, req.kind, ch, req.text.strip()))
+                        (req.book_id, me, req.kind, ch, req.text.strip()))
         return {"id": cur.lastrowid}
 
 
@@ -364,7 +354,8 @@ def discussed(id_: int, req: DiscussedReq):
 
 
 @app.delete("/api/notes/{id_}")
-def remove_note(id_: int, me: int):
+def remove_note(id_: int, request: Request):
+    me = auth.me(request)
     with db.connect() as c:
         if need(c, "notes", id_)["member_id"] != me:
             raise HTTPException(403, "Only the person who wrote it can remove it.")
@@ -373,35 +364,33 @@ def remove_note(id_: int, me: int):
 
 
 class RatingReq(BaseModel):
-    member_id: int
     book_id: int
     stars: float = Field(ge=0.5, le=5, multiple_of=0.5)
     line: str = Field("", max_length=200)
 
 
 @app.post("/api/ratings")
-def rate(req: RatingReq):
+def rate(req: RatingReq, request: Request):
     with db.connect() as c:
-        need(c, "members", req.member_id)
+        me = auth.me(request)
         if need(c, "books", req.book_id)["status"] != "finished":
             raise HTTPException(400, "Ratings open when the book is finished.")
-        c.execute("INSERT OR REPLACE INTO ratings VALUES(?,?,?,?)", (req.book_id, req.member_id, req.stars, req.line.strip()))
+        c.execute("INSERT OR REPLACE INTO ratings VALUES(?,?,?,?)", (req.book_id, me, req.stars, req.line.strip()))
     return {"ok": True}
 
 
 # ---------- choosing and meeting ----------
 class VoteReq(BaseModel):
-    member_id: int
     book_id: int
 
 
 @app.post("/api/votes")
-def vote(req: VoteReq):
+def vote(req: VoteReq, request: Request):
     with db.connect() as c:
-        need(c, "members", req.member_id)
+        me = auth.me(request)
         need(c, "books", req.book_id)
-        if not c.execute("DELETE FROM votes WHERE book_id=? AND member_id=?", (req.book_id, req.member_id)).rowcount:
-            c.execute("INSERT INTO votes VALUES(?,?)", (req.book_id, req.member_id))
+        if not c.execute("DELETE FROM votes WHERE book_id=? AND member_id=?", (req.book_id, me)).rowcount:
+            c.execute("INSERT INTO votes VALUES(?,?)", (req.book_id, me))
     return {"ok": True}
 
 
@@ -426,13 +415,12 @@ def set_gathering(req: GatheringReq):
 
 
 class ReplyReq(BaseModel):
-    member_id: int
     ok: bool
 
 
 @app.post("/api/replies")
-def reply(req: ReplyReq):
+def reply(req: ReplyReq, request: Request):
     with db.connect() as c:
-        need(c, "members", req.member_id)
-        c.execute("INSERT OR REPLACE INTO replies VALUES(?,?)", (req.member_id, req.ok))
+        me = auth.me(request)
+        c.execute("INSERT OR REPLACE INTO replies VALUES(?,?)", (me, req.ok))
     return {"ok": True}

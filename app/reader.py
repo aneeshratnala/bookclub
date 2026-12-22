@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, model_validator
 
-from . import db
+from . import auth, db
 
 router = APIRouter()
 MAX_PDF_BYTES = 40 * 1024 * 1024
@@ -20,7 +20,6 @@ MarkColor = Literal["gold", "plum", "blue", "green", "ink"] | Annotated[
 
 
 class Mark(BaseModel):
-    member_id: int
     page: PageNumber
     kind: Literal["highlight", "pen", "marker", "line", "rectangle", "ellipse", "text", "pin"]
     color: MarkColor = "gold"
@@ -49,7 +48,6 @@ class Mark(BaseModel):
 
 
 class Reply(BaseModel):
-    member_id: int
     text: str = Field(min_length=1, max_length=2000)
 
 
@@ -129,35 +127,36 @@ def get_marks(document_id: int, page: Annotated[int, Query(ge=1, le=10000)]):
 
 
 @router.post("/api/reader/documents/{document_id}/marks", status_code=201)
-def add_mark(document_id: int, mark: Mark):
+def add_mark(document_id: int, mark: Mark, request: Request):
+    me = auth.me(request)
     with db.connect() as connection:
         require(connection, "reader_documents", document_id)
-        require(connection, "members", mark.member_id)
-        data = mark.model_dump_json(exclude={"member_id", "page"})
+        data = mark.model_dump_json(exclude={"page"})
         cursor = connection.execute(
             "INSERT INTO reader_marks(document_id, member_id, page, payload) VALUES(?,?,?,?)",
-            (document_id, mark.member_id, mark.page, data),
+            (document_id, me, mark.page, data),
         )
         return {"id": cursor.lastrowid}
 
 
 @router.post("/api/reader/marks/{mark_id}/replies", status_code=201)
-def add_reply(mark_id: int, reply: Reply):
+def add_reply(mark_id: int, reply: Reply, request: Request):
+    me = auth.me(request)
     text = reply.text.strip()
     if not text:
         raise HTTPException(400, "Write a reply first.")
     with db.connect() as connection:
         require(connection, "reader_marks", mark_id)
-        require(connection, "members", reply.member_id)
         cursor = connection.execute(
             "INSERT INTO reader_replies(mark_id, member_id, text) VALUES(?,?,?)",
-            (mark_id, reply.member_id, text),
+            (mark_id, me, text),
         )
         return {"id": cursor.lastrowid}
 
 
 @router.delete("/api/reader/marks/{mark_id}")
-def delete_mark(mark_id: int, me: int):
+def delete_mark(mark_id: int, request: Request):
+    me = auth.me(request)
     with db.connect() as connection:
         mark = connection.execute("SELECT member_id FROM reader_marks WHERE id=?", (mark_id,)).fetchone()
         if mark is None:

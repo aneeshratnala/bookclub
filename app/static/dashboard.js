@@ -59,9 +59,9 @@ function renderReaders() {
 }
 let progT, pending = false;
 $('readers').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return;   // quick taps add up, then save once
-  const c = D.current, who = me, n = Math.max(0, Math.min(c.chapters || 500, (c.progress[me] || 0) + +b.dataset.d));
+  const c = D.current, n = Math.max(0, Math.min(c.chapters || 500, (c.progress[me] || 0) + +b.dataset.d));
   c.progress[me] = n; pending = true; renderReaders();
-  clearTimeout(progT); progT = setTimeout(async () => { try { await api('/api/progress', 'POST', { member_id:who, chapter:n }); } catch (err) { toast(err.message); } pending = false; load(); }, 450); });
+  clearTimeout(progT); progT = setTimeout(async () => { try { await api('/api/progress', 'POST', { chapter:n }); } catch (err) { toast(err.message); } pending = false; load(); }, 450); });
 
 // ---------- margin notes ----------
 const KIND = { note:'Note', quote:'Passage', question:'To discuss' };
@@ -88,7 +88,7 @@ document.addEventListener('click', async e => {
   const id = +li.dataset.note;
   if ('open' in b.dataset) { try { opened.set(id, (await api(`/api/notes/${id}/text`)).text); render(); } catch (err) { toast(err.message); } }
   else if ('tick' in b.dataset) act(() => api(`/api/notes/${id}/discussed`, 'POST', { discussed: b.dataset.tick === '1' }));
-  else if ('del' in b.dataset) act(() => api(`/api/notes/${id}?me=${me}`, 'DELETE'));
+  else if ('del' in b.dataset) act(() => api(`/api/notes/${id}`, 'DELETE'));
 });
 let kind = 'note';
 const HINT = { note:'A thought, for whoever gets there next', quote:'A passage worth keeping', question:'Something to raise at the gathering' };
@@ -96,7 +96,7 @@ segPill($('kindSeg'), v => { kind = v; $('noteText').placeholder = HINT[v]; });
 function pop(btn, box, open) { const on = open ?? !$(box).classList.contains('open'); $(box).classList.toggle('open', on); $(btn).setAttribute('aria-expanded', on); return on; }
 $('noteAdd').onclick = () => { if (pop('noteAdd', 'notePop')) { $('noteCh').value = D.current.progress[me] || 0; $('noteText').focus({ preventScroll:true }); } };
 $('noteForm').onsubmit = e => { e.preventDefault(); if (!$('noteText').value.trim()) return $('noteText').focus();
-  act(async () => { await api('/api/notes', 'POST', { member_id:me, book_id:D.current.id, kind, chapter:+$('noteCh').value, text:$('noteText').value }); $('noteText').value = ''; pop('noteAdd', 'notePop', false); }); };
+  act(async () => { await api('/api/notes', 'POST', { book_id:D.current.id, kind, chapter:+$('noteCh').value, text:$('noteText').value }); $('noteText').value = ''; pop('noteAdd', 'notePop', false); }); };
 
 // ---------- next gathering ----------
 function renderMeet() {
@@ -117,7 +117,7 @@ $('meetEdit').onclick = () => { if (!pop('meetEdit', 'meetPop')) return; const g
 const putMeet = o => api('/api/gathering', 'PUT', o);
 $('meetForm').onsubmit = e => { e.preventDefault(); act(async () => { await putMeet({ date:$('mDate').value || null, time:$('mTime').value || null, place:$('mPlace').value, chapter:+$('mCh').value || null }); pop('meetEdit', 'meetPop', false); }); };
 $('meet').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = D.gathering;
-  if ('ok' in b.dataset) act(() => api('/api/replies', 'POST', { member_id:me, ok:b.dataset.ok === '1' }));
+  if ('ok' in b.dataset) act(() => api('/api/replies', 'POST', { ok:b.dataset.ok === '1' }));
   if ('week' in b.dataset) { const x = new Date(g.date + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + 7);
     act(() => putMeet({ date:x.toISOString().slice(0, 10), time:g.time, place:g.place, chapter:g.chapter })); } });
 
@@ -138,7 +138,7 @@ function renderUp() {
 $('upAdd').onclick = () => { if (pop('upAdd', 'upPop')) $('upQ').focus({ preventScroll:true }); };
 bookSearch($('upQ'), $('upFound'), i => `<button class="link" data-i="${i}">Offer</button>`, async b => { await api('/api/books', 'POST', { ...b, status:'shortlist', picked_by:D.turn }); pop('upAdd', 'upPop', false); await load(); });
 $('offers').addEventListener('click', e => { const b = e.target.closest('button'), li = e.target.closest('[data-book]'); if (!b || !li) return; const id = +li.dataset.book;
-  if ('vote' in b.dataset) act(() => api('/api/votes', 'POST', { member_id:me, book_id:id }));
+  if ('vote' in b.dataset) act(() => api('/api/votes', 'POST', { book_id:id }));
   if ('drop' in b.dataset) act(() => api('/api/books/' + id, 'DELETE'));
   if ('start' in b.dataset) { starting = starting === id ? null : id; smooth(document.querySelector('.a-up'), renderUp); } });
 $('offers').addEventListener('submit', e => { e.preventDefault(); const id = +e.target.closest('[data-book]').dataset.book, n = +e.target.n.value || null;
@@ -221,15 +221,14 @@ function renderVerdict() {
     $('starNum').textContent = starDraft ? `${starDraft} of 5` : 'Tap twice for a half'; };
   paint();
   $('verdict').querySelectorAll('[data-s]').forEach(x => x.onclick = () => { const s = +x.dataset.s; starDraft = starDraft === s ? s - .5 : s; paint(); });
-  $('rateForm').onsubmit = e => { e.preventDefault(); if (!starDraft) return toast('Pick a rating first.'); act(() => api('/api/ratings', 'POST', { member_id:me, book_id:b.id, stars:starDraft, line:$('rateLine').value })); };
+  $('rateForm').onsubmit = e => { e.preventDefault(); if (!starDraft) return toast('Pick a rating first.'); act(() => api('/api/ratings', 'POST', { book_id:b.id, stars:starDraft, line:$('rateLine').value })); };
 }
 
 // ---------- load ----------
 const WIDGETS = [['.a-now', renderNow], ['.a-where', renderReaders], ['.a-notes', renderNotes], ['.a-meet', renderMeet], ['.a-up', renderUp], ['.a-quote', renderQuote], ['.a-shelf', renderShelf], ['.a-verdict', renderVerdict]];
 function render() {
   $('badge').textContent = D.sample ? 'Sample club' : '';
-  $('setup').hidden = !!D.members.length; $('home').hidden = $('editBtn').hidden = !D.members.length;
-  if (!D.members.length) return;
+  $('home').hidden = $('editBtn').hidden = false;
   WIDGETS.forEach(([q, f]) => smooth(document.querySelector(q), f));
   if (panelId) fillPanel();
 }
@@ -238,15 +237,10 @@ async function load(quiet) {
   const my = ++seq;
   try { const d = await fetchClub(); if (my !== seq || pending) return;
     const s = JSON.stringify(d) + me; if (quiet && s === sig) return;          // nothing new: leave the page alone
-    sig = s; D = d; if (!$('meSeg').children.length || quiet || $('meSeg').childElementCount - 1 !== D.members.length) readerSwitch(switchReader); render();
+    sig = s; D = d; account(); render();
   } catch (e) { toast(e.message === 'Failed to fetch' ? 'Can’t reach the club’s server.' : e.message); }
 }
-function switchReader() { opened.clear(); vKey = ''; pop('noteAdd', 'notePop', false); load(); }
 async function act(fn) { try { await fn(); } catch (e) { toast(e.message); } await load(); }
-$('setupNames').innerHTML = [1,2,3].map(i => `<label class="field grow">Reader ${i}${i === 3 ? ' (optional)' : ''}<input name="n" maxlength="30" ${i < 3 ? 'required' : ''} autocomplete="off"></label>`).join('');
-$('setupForm').onsubmit = e => { e.preventDefault(); const names = [...e.target.querySelectorAll('[name=n]')].map(x => x.value.trim()).filter(Boolean);
-  if (new Set(names.map(n => n.toLowerCase())).size < names.length) return toast('Each reader needs a different name.');
-  act(async () => { for (const name of names) await api('/api/members', 'POST', { name }); }); };
 const idle = () => !drag && !document.querySelector('input:focus, textarea:focus') && !pending;
 setInterval(() => document.visibilityState === 'visible' && idle() && load(true), 20000);      // the others' changes show up by themselves
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && idle() && load(true));
